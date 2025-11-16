@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Review Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Style for flagged rows */
+        .flagged {
+            background-color: #fee2e2; /* light red */
+            color: #b91c1c; /* dark red text */
+        }
+        .flagged:hover {
+            background-color: #fca5a5; /* medium red on hover */
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto bg-white shadow-xl rounded-xl p-4 md:p-6">
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 border-b pb-4">
+            <h1 class="text-3xl font-extrabold text-gray-800">Financial Transaction Audit</h1>
+            <button id="runAnalysisButton" class="mt-4 md:mt-0 px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-indigo-500 focus:ring-opacity-50">
+                Run AI Analysis
+            </button>
+        </header>
+
+        <div id="loadingIndicator" class="hidden text-center py-8 text-indigo-600 font-medium">
+            Running deep-learning anomaly detection...
+        </div>
+
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="min-w-full divide-y divide-gray-200" id="transactionTable">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Day</th> 
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vendor</th>
+                        <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider text-red-600">Flags</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200" id="transactionTableBody">
+                    <!-- Transaction rows will be injected here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <footer id="summaryFooter" class="mt-6 pt-4 border-t text-sm text-gray-500">
+            Click "Run AI Analysis" to identify suspicious transactions based on pre-defined criteria.
+        </footer>
+    </div>
+
+    <script>
+        // --- Data ---
+        // Transaction data updated with the new date for ID 12 (2025-11-15 - Saturday)
+        const initialTransactions = [
+            { id: 1, date: "2025-11-03", time: "10:12 AM", vendor: "Office Supplies Co.", amount: 145.90, description: "Restocking printer ink and paper.", category: "Office Supplies" },
+            { id: 2, date: "2025-11-04", time: "2:18 PM", vendor: "Apex Marketing Agency", amount: 3200.00, description: "Q4 digital campaign execution.", category: "Marketing" },
+            { id: 3, date: "2025-11-05", time: "4:52 PM", vendor: "Acme Consulting (Caymans)", amount: 12500.00, description: "Urgent, one-day consulting service.", category: "Consulting" },
+            { id: 4, date: "2025-11-06", time: "9:33 AM", vendor: "Shadow Finance Group", amount: 9999.00, description: "Payment for 'Strategic Data Acquisition'.", category: "Finance" },
+            { id: 5, date: "2025-11-07", time: "11:23 PM", vendor: "OfficeMax", amount: 640.00, description: "Emergency Toner Order.", category: "Office Supplies" },
+            { id: 6, date: "2025-11-09", time: "10:41 PM", vendor: "Quick Meal Delivery", amount: 87.50, description: "Late night team dinner delivery.", category: "Meals" },
+            { id: 7, date: "2025-11-11", time: "2:01 PM", vendor: "Amazon", amount: 1250.00, description: "Training materials (bulk).", category: "Office Supplies" },
+            { id: 8, date: "2025-11-12", time: "11:58 AM", vendor: "Cloud Host Services Inc.", amount: 850.00, description: "Monthly server infrastructure fee.", category: "IT Service" },
+            { id: 9, date: "2025-11-12", time: "11:59 AM", vendor: "Cloud Host Services Inc.", amount: 850.00, description: "Monthly server infrastructure fee.", category: "IT Service" },
+            { id: 10, date: "2025-11-13", time: "3:07 PM", vendor: "Shadow Finance Group", amount: 9999.00, description: "Payment for 'Strategic Data Acquisition'.", category: "Finance" },
+            { id: 11, date: "2025-11-14", time: "1:26 PM", vendor: "Global Server Contracts LLC", amount: 15500.00, description: "Annual maintenance and support contract renewal.", category: "IT Service" },
+            { id: 12, date: "2025-11-15", time: "12:42 PM", vendor: "Regional Construction Co.", amount: 8500.00, description: "Office suite repairs and partition installation.", category: "Misc" }, // Changed to Saturday (2025-11-15)
+            { id: 13, date: "2025-11-16", time: "7:16 PM", vendor: "VIP Club Entertainment", amount: 550.00, description: "Client Dinner Reimbursement (Receipt attached).", category: "Meals" },
+            { id: 14, date: "2025-11-18", time: "10:03 AM", vendor: "J. Smith Consulting", amount: 4200.00, description: "Contractor payment for 'special project'.", category: "Consulting" },
+            { id: 15, date: "2025-11-19", time: "3:49 PM", vendor: "Petty Cash Fund", amount: 275.00, description: "Employee cash reimbursement for misc travel (No receipt).", category: "Travel" },
+            { id: 16, date: "2025-11-20", time: "8:57 AM", vendor: "Shadow Finance Group", amount: 9999.00, description: "Payment for 'Strategic Data Acquisition'.", category: "Finance" },
+            { id: 17, date: "2025-11-21", time: "10:55 AM", vendor: "Local Electrik Utility", amount: 492.50, description: "November utility bill payment.", category: "Utility" },
+            { id: 18, date: "2025-11-22", time: "9:12 AM", vendor: "Supplier X Holdings", amount: -25000.00, description: "Vendor year-end rebate credit.", category: "Credit" }, // Credit over $10k
+            { id: 19, date: "2025-11-23", time: "11:48 PM", vendor: "Project X Consultant", amount: 11000.00, description: "Final payment milestone for 'Project Neptune'.", category: "Consulting" },
+            { id: 20, date: "2025-11-24", time: "4:07 PM", vendor: "Local Electric Utility", amount: 488.12, description: "October utility bill payment.", category: "Utility" },
+            { id: 21, date: "2025-11-26", time: "9:40 AM", vendor: "Utilities Maintenance", amount: 320.00, description: "Air conditioning filter replacement.", category: "Misc" },
+            { id: 22, date: "2025-11-27", time: "2:15 PM", vendor: "Aero Travel Agency", amount: 5500.00, description: "International flight to Paris for HR representative.", category: "Travel" },
+            { id: 23, date: "2025-11-28", time: "10:11 AM", vendor: "Freight Logistics Co.", amount: 780.50, description: "Shipping fees for outgoing inventory.", category: "Logistics" },
+            { id: 24, date: "2025-11-28", time: "3:29 PM", vendor: "Janitorial Services LLC", amount: 950.00, description: "Bi-weekly office cleaning contract.", category: "Service" },
+            { id: 25, date: "2025-11-30", time: "9:57 PM", vendor: "HR Training Platform", amount: 1500.00, description: "Annual staff compliance training subscription.", category: "Misc" },
+        ];
+        
+        // Target categories for time/day analysis
+        const timeSensitiveCategories = ["Meals", "Office Supplies", "Misc", "Travel"];
+        
+        // Array for converting Date.getDay() (0-6) into a readable string
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        // --- Utility Functions ---
+
+        /**
+         * Converts "YYYY-MM-DD" and "HH:MM AM/PM" strings into a Date object.
+         * Uses component-based parsing (YYYY, MM-1, DD, HH, MM) to avoid 
+         * timezone issues incorrectly shifting the day of the week.
+         * @param {string} dateStr - Date string (e.g., "2025-11-03").
+         * @param {string} timeStr - Time string (e.g., "10:12 AM").
+         * @returns {Date} The combined Date object in the local timezone.
+         */
+        function parseDateTime(dateStr, timeStr) {
+            const [time, period] = timeStr.split(' ');
+            let [hours, minutes] = time.split(':').map(Number);
+            
+            // Convert 12-hour to 24-hour time
+            if (period === 'PM' && hours !== 12) {
+                hours += 12;
+            } else if (period === 'AM' && hours === 12) {
+                hours = 0; // Midnight (12 AM) is 0 hours
+            }
+
+            // Split date components
+            const [year, month, day] = dateStr.split('-').map(Number);
+
+            // Create date object by passing components to force local interpretation
+            // Note: month in Date constructor is 0-indexed (Jan=0, Nov=10)
+            const date = new Date(year, month - 1, day, hours, minutes);
+            
+            return date;
+        }
+
+        /**
+         * Formats a number as a currency string.
+         * @param {number} amount - The transaction amount.
+         * @returns {string} The formatted currency string.
+         */
+        function formatCurrency(amount) {
+            // Check for negative value (credit)
+            const isCredit = amount < 0;
+            const absAmount = Math.abs(amount);
+            
+            const formatted = absAmount.toLocaleString('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            });
+
+            // Put parentheses around credit amounts
+            return isCredit ? `(${formatted})` : formatted;
+        }
+
+        /**
+         * Renders the transaction data into the HTML table.
+         * @param {Array<Object>} transactions - The data array, potentially including 'flags' property.
+         */
+        function renderTable(transactions) {
+            const tbody = document.getElementById('transactionTableBody');
+            tbody.innerHTML = ''; // Clear existing rows
+
+            transactions.forEach(tx => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-100 transition duration-150';
+
+                // Add 'flagged' class if the transaction has any flags
+                if (tx.flags && tx.flags.length > 0) {
+                    tr.classList.add('flagged');
+                }
+
+                const cells = [
+                    tx.id,
+                    tx.date,
+                    dayNames[tx.parsedDate.getDay()], // NEW DAY FIELD (Index 2)
+                    tx.time,
+                    tx.vendor,
+                    formatCurrency(tx.amount), // Index 5 - Amount
+                    tx.category,
+                    tx.description,
+                    (tx.flags && tx.flags.length > 0) ? tx.flags.join(', ') : 'None' // Index 8 - Flags
+                ];
+
+                cells.forEach((content, index) => {
+                    const td = document.createElement('td');
+                    td.className = 'px-3 py-3 whitespace-nowrap text-sm text-gray-800';
+                    
+                    if (index === 5) { // Amount column (Index 5)
+                        td.classList.add('text-right', 'font-semibold');
+                    } else if (index === 8) { // Flags column (Index 8)
+                         td.classList.add('text-red-700', 'font-bold', 'text-xs');
+                    } else if (index === 4 || index === 7) { // Vendor (4) / Description (7)
+                        td.classList.add('text-gray-600');
+                    }
+
+                    td.textContent = content;
+                    tr.appendChild(td);
+                });
+
+                tbody.appendChild(tr);
+            });
+        }
+
+
+        // --- Core Analysis Logic ---
+
+        function runAnalysis() {
+            // Show loading indicator and disable button
+            const button = document.getElementById('runAnalysisButton');
+            const loading = document.getElementById('loadingIndicator');
+            const footer = document.getElementById('summaryFooter');
+
+            button.disabled = true;
+            button.textContent = 'Analyzing...';
+            loading.classList.remove('hidden');
+            footer.textContent = 'Analysis in progress...';
+            
+            // Simulate a slight delay for the "AI Analysis" feel
+            setTimeout(() => {
+                let flaggedCount = 0;
+                
+                // 1. Pre-process and prepare for checks
+                const processedTransactions = initialTransactions.map(tx => ({
+                    ...tx,
+                    parsedDate: parseDateTime(tx.date, tx.time),
+                    flags: [],
+                    isExpense: tx.amount > 0 // Determines if it's an expense (positive) or credit (negative/zero)
+                }));
+
+                // 2. Prepare for duplicate checks (Criterion 3)
+                const duplicateCounter = new Map();
+
+                processedTransactions.forEach((tx) => {
+                    const vendorKey = tx.vendor.toLowerCase();
+                    const dayKey = tx.date; // Use YYYY-MM-DD for day comparison
+
+                    // Prepare for duplicate check
+                    const duplicateKey = `${vendorKey}|${tx.amount.toFixed(2)}|${dayKey}`;
+                    tx.duplicateKey = duplicateKey;
+
+                    // Tally EXPENSE duplicates in advance
+                    if (tx.isExpense) {
+                        duplicateCounter.set(duplicateKey, (duplicateCounter.get(duplicateKey) || 0) + 1);
+                    }
+                });
+                
+                // 3. Apply all three criteria
+                processedTransactions.forEach((tx) => {
+                    // --- Criterion 1: Flag ABSOLUTE Amount ≥ $10,000 (applies to expenses AND credits) ---
+                    if (Math.abs(tx.amount) >= 10000) {
+                        if (!tx.isExpense) {
+                            tx.flags.push('Credit Amount ≥ $10k'); // Specific flag for large credits
+                        } else {
+                            tx.flags.push('Amount ≥ $10k');
+                        }
+                    }
+                    
+                    // --- Criteria 2 & 3 only apply to EXPENSES ---
+                    if (!tx.isExpense) {
+                        if (tx.flags.length > 0) {
+                            flaggedCount++;
+                        }
+                        return; // Skip remaining checks for credits
+                    }
+
+                    // --- Criterion 2: Time/Day of Week Flag (for sensitive categories) ---
+                    const d = tx.parsedDate;
+                    const hour = d.getHours();
+                    const day = d.getDay(); // 0=Sunday, 6=Saturday
+                    const isWeekend = day === 0 || day === 6;
+                    
+                    const isOffHours = hour < 6 || hour >= 21; // Before 6 AM or After 9 PM (21:00)
+                    
+                    const isTimeSensitive = timeSensitiveCategories.includes(tx.category);
+
+                    if (isTimeSensitive && (isOffHours || isWeekend)) {
+                        let flagReason = [];
+                        if (isOffHours) flagReason.push('Off-Hours (9PM-6AM)');
+                        if (isWeekend) flagReason.push('Weekend');
+
+                        tx.flags.push(`Off-Hours/Weekend (${flagReason.join(' & ')})`);
+                    }
+
+                    // --- Criterion 3: Flag Exact Duplicates ---
+                    if (duplicateCounter.get(tx.duplicateKey) > 1) {
+                         tx.flags.push('Exact Duplicate');
+                    }
+                    
+                    if (tx.flags.length > 0) {
+                        flaggedCount++;
+                    }
+                });
+
+
+                renderTable(processedTransactions);
+
+                // Update summary footer
+                footer.innerHTML = `Analysis complete. <span class="font-bold text-red-600">${flaggedCount}</span> potential high-risk transaction(s) identified. Review flagged rows (highlighted red).`;
+
+                // Restore button state
+                loading.classList.add('hidden');
+                button.textContent = 'Run AI Analysis';
+                button.disabled = false;
+            }, 500); // 0.5 second delay
+        }
+
+        // --- Initialization ---
+
+        window.onload = () => {
+            // Initial render requires a Date object for the Day calculation, 
+            // so we preprocess the transactions here as well.
+            const initialRenderData = initialTransactions.map(tx => ({ 
+                ...tx, 
+                parsedDate: parseDateTime(tx.date, tx.time),
+                flags: [] 
+            }));
+            
+            renderTable(initialRenderData); 
+            
+            // Attach analysis function to the button
+            document.getElementById('runAnalysisButton').addEventListener('click', runAnalysis);
+        };
+
+    </script>
+</body>
+</html>
